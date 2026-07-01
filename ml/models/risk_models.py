@@ -30,8 +30,13 @@ class CardiacRiskModel:
         "cholesterol_high": 0.8,
     }
 
-    def predict(self, patient_features: Dict[str, float]) -> Dict[str, Any]:
-        """Return cardiac risk score (0-1) with contributing factors."""
+    def predict(self, patient_features: Dict[str, float],
+                extra_factors: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+        """Return cardiac risk score (0-1) with contributing factors.
+
+        ``extra_factors`` carries pre-labeled contributions derived from the
+        condition registry (e.g. {"factor": "Atrial fibrillation", "contribution": 0.9}).
+        """
         score = 0.0
         factors = []
 
@@ -41,6 +46,12 @@ class CardiacRiskModel:
             score += contribution
             if contribution > 0.3:
                 factors.append({"factor": feature, "contribution": round(contribution, 3)})
+
+        for extra in extra_factors or []:
+            contribution = float(extra.get("contribution", 0.0))
+            score += contribution
+            if contribution > 0.3:
+                factors.append({"factor": extra["factor"], "contribution": round(contribution, 3)})
 
         # Sigmoid normalization
         risk = 1 / (1 + np.exp(-score + 3))
@@ -70,11 +81,20 @@ class SepsisWarningModel:
         "lactate_high": (2.0, 2.5),
     }
 
-    def predict(self, vitals: Dict[str, float], labs: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
-        """Calculate sepsis risk from current vitals and recent labs."""
+    def predict(self, vitals: Dict[str, float], labs: Optional[Dict[str, float]] = None,
+                baseline: float = 0.0) -> Dict[str, Any]:
+        """Calculate sepsis risk from current vitals and recent labs.
+
+        ``baseline`` adds condition-driven susceptibility (immunosuppression,
+        diabetes, CKD, malignancy) sourced from the condition registry.
+        """
         score = 0.0
         factors = []
         labs = labs or {}
+
+        if baseline > 0:
+            score += baseline
+            factors.append({"factor": "comorbid_susceptibility", "contribution": round(baseline, 3)})
 
         checks = [
             ("temperature_high", vitals.get("temperature", 37.0) > 38.3),
@@ -120,6 +140,13 @@ class ReadmissionPredictor:
         if num_conditions > 3:
             score += 0.3
             factors.append({"factor": "multiple_comorbidities", "contribution": 0.3})
+
+        # Charlson comorbidity burden (Charlson/Deyo weighted sum)
+        charlson = patient_data.get("charlson_score", 0)
+        if charlson > 0:
+            charlson_contribution = min(0.4, charlson * 0.06)
+            score += charlson_contribution
+            factors.append({"factor": "charlson_comorbidity_index", "contribution": round(charlson_contribution, 3)})
 
         num_meds = len(patient_data.get("medications", []))
         if num_meds > 5:

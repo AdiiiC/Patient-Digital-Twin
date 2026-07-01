@@ -9,9 +9,15 @@ Enriches patient risk profiles with location-based environmental factors:
 """
 from __future__ import annotations
 
+import json
 import math
 import random
+import urllib.parse
+import urllib.request
 from typing import Dict, Any, Optional, Tuple
+
+from config.settings import settings
+from databases.clinical_reference import resolve_conditions
 
 
 class GeoContextEnricher:
@@ -40,11 +46,13 @@ class GeoContextEnricher:
         env = self._demo_env_data.get(region, self._demo_env_data["suburban_midwest"])
         prevalence = self._prevalence.get(region, {})
 
+        env, live = self._overlay_live_env(lat, lng, dict(env))
         risk_modifiers = self._calculate_risk_modifiers(env, patient_conditions)
 
         return {
             "region": region,
             "coordinates": {"lat": lat, "lng": lng},
+            "data_source": "live" if live else "simulated",
             "environment": {
                 "aqi": env["aqi"],
                 "aqi_category": self._aqi_category(env["aqi"]),
@@ -70,6 +78,27 @@ class GeoContextEnricher:
         else:
             return "rural_south"
 
+    def _overlay_live_env(self, lat: float, lng: float, env: Dict[str, Any]) -> Tuple[Dict[str, Any], bool]:
+        """Overlay real weather/air-quality readings when API keys are configured.
+
+        Falls back to the simulated demo values on any missing key or network error.
+        """
+        if not settings.openweather_api_key:
+            return env, False
+        try:
+            query = urllib.parse.urlencode({
+                "lat": lat, "lon": lng, "appid": settings.openweather_api_key, "units": "imperial",
+            })
+            url = f"https://api.openweathermap.org/data/2.5/weather?{query}"
+            with urllib.request.urlopen(url, timeout=5) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            main = data.get("main", {})
+            if "feels_like" in main:
+                env["heat_index"] = round(main["feels_like"])
+            return env, True
+        except Exception:
+            return env, False
+
     def _aqi_category(self, aqi: int) -> str:
         if aqi <= 50:
             return "good"
@@ -86,17 +115,18 @@ class GeoContextEnricher:
         """Calculate how environmental factors modify patient risk."""
         modifiers = {}
 
+        # Resolve conditions to body systems so any recognized diagnosis is covered.
+        systems = {r["system"] for r in resolve_conditions(conditions)}
+
         # Air quality impact on respiratory patients
-        respiratory_conditions = {"copd", "asthma", "pulmonary_fibrosis"}
-        if any(c.lower() in respiratory_conditions for c in conditions):
+        if "respiratory" in systems:
             if env["aqi"] > 100:
                 modifiers["respiratory_exacerbation"] = 1.0 + (env["aqi"] - 100) / 100
             elif env["pollen"] in ("high", "very_high"):
                 modifiers["allergen_trigger"] = 1.3
 
         # Heat impact on cardiac patients
-        cardiac_conditions = {"heart_failure", "coronary_artery_disease", "hypertension"}
-        if any(c.lower() in cardiac_conditions for c in conditions):
+        if "cardiovascular" in systems:
             if env["heat_index"] > 90:
                 modifiers["heat_cardiac_stress"] = 1.0 + (env["heat_index"] - 90) / 20
 

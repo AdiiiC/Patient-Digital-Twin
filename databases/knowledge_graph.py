@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import List, Dict, Any
 
+from databases.clinical_reference import COMORBIDITY_EDGES
+
 
 class KnowledgeGraph:
     """Interface to Neo4j knowledge graph (falls back to in-memory for demo)."""
@@ -25,6 +27,16 @@ class KnowledgeGraph:
                  "effect": "Increased statin levels; limit simvastatin to 20mg"},
                 {"drug_a": "ssri", "drug_b": "tramadol", "severity": "high",
                  "effect": "Serotonin syndrome risk"},
+                {"drug_a": "warfarin", "drug_b": "amiodarone", "severity": "high",
+                 "effect": "Amiodarone inhibits warfarin metabolism; reduce dose and monitor INR"},
+                {"drug_a": "clopidogrel", "drug_b": "omeprazole", "severity": "medium",
+                 "effect": "Omeprazole reduces clopidogrel activation via CYP2C19; prefer pantoprazole"},
+                {"drug_a": "lisinopril", "drug_b": "spironolactone", "severity": "high",
+                 "effect": "Additive hyperkalemia risk; monitor potassium closely"},
+                {"drug_a": "digoxin", "drug_b": "amiodarone", "severity": "high",
+                 "effect": "Amiodarone raises digoxin levels; halve digoxin dose"},
+                {"drug_a": "metformin", "drug_b": "alcohol", "severity": "medium",
+                 "effect": "Increased lactic acidosis risk with heavy alcohol use"},
             ],
             "gene_drug_response": [
                 {"gene": "CYP2D6", "variant": "*4/*4", "drug": "codeine",
@@ -35,6 +47,14 @@ class KnowledgeGraph:
                  "effect": "High risk of severe cutaneous reaction; contraindicated"},
                 {"gene": "VKORC1", "variant": "A/A", "drug": "warfarin",
                  "effect": "Increased sensitivity — reduce initial dose by 50%"},
+                {"gene": "CYP2C9", "variant": "*3/*3", "drug": "warfarin",
+                 "effect": "Poor metabolizer — markedly reduce warfarin dose; monitor INR"},
+                {"gene": "SLCO1B1", "variant": "*5/*5", "drug": "simvastatin",
+                 "effect": "Increased myopathy risk; cap dose or switch statin (CPIC)"},
+                {"gene": "TPMT", "variant": "*3A/*3A", "drug": "azathioprine",
+                 "effect": "Poor metabolizer — severe myelosuppression risk; reduce dose 10-fold"},
+                {"gene": "HLA-B*1502", "variant": "positive", "drug": "carbamazepine",
+                 "effect": "High risk of Stevens-Johnson syndrome; contraindicated"},
             ],
             "disease_pathways": [
                 {"disease": "type_2_diabetes", "pathway": "insulin_signaling",
@@ -44,13 +64,7 @@ class KnowledgeGraph:
                 {"disease": "breast_cancer", "pathway": "DNA_repair",
                  "genes": ["BRCA1", "BRCA2", "TP53"], "risk_increase": 5.0},
             ],
-            "comorbidity_edges": [
-                {"condition_a": "hypertension", "condition_b": "coronary_artery_disease", "strength": 0.85},
-                {"condition_a": "type_2_diabetes", "condition_b": "chronic_kidney_disease", "strength": 0.72},
-                {"condition_a": "obesity", "condition_b": "type_2_diabetes", "strength": 0.78},
-                {"condition_a": "atrial_fibrillation", "condition_b": "stroke", "strength": 0.65},
-                {"condition_a": "copd", "condition_b": "heart_failure", "strength": 0.58},
-            ],
+            "comorbidity_edges": COMORBIDITY_EDGES,
         }
 
     def check_drug_interactions(self, medications: List[str]) -> List[Dict[str, Any]]:

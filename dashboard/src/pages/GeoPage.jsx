@@ -5,15 +5,29 @@ import { analyzeTwin } from '../api/client';
 export default function GeoPage() {
   const [geo, setGeo] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     analyzeTwin('PT-001')
       .then(({ data }) => setGeo(data.geo_context))
+      .catch(() => setError('Unable to fetch geospatial context. Confirm the enrichment service is reachable.'))
       .finally(() => setLoading(false));
   }, []);
 
   if (loading) return (
     <div className="loading-container"><div className="loading-spinner" /><div className="loading-text">Fetching geospatial data...</div></div>
+  );
+
+  if (error) return (
+    <div className="animate-fade-in">
+      <div className="page-header">
+        <h2>Geospatial Context</h2>
+      </div>
+      <div className="card" style={{ borderColor: 'var(--accent-red)' }}>
+        <div className="card-title" style={{ color: 'var(--accent-red)', marginBottom: 8 }}>Context unavailable</div>
+        <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{error}</div>
+      </div>
+    </div>
   );
 
   const env = geo?.environment || {};
@@ -44,7 +58,7 @@ export default function GeoPage() {
         <div className="metric-card">
           <div className="metric-label">Heat Index</div>
           <div className={`metric-value ${env.heat_index_f > 90 ? 'warning' : 'good'}`}>
-            {env.heat_index_f}\u00B0F
+            {env.heat_index_f}°F
           </div>
           <div className="metric-change">Outdoor temperature</div>
         </div>
@@ -68,20 +82,20 @@ export default function GeoPage() {
               <span style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Wind size={14} color="var(--accent-blue)" /> PM2.5 Concentration
               </span>
-              <span style={{ fontSize: 13, fontWeight: 600 }}>{env.pm25_ugm3} \u00B5g/m\u00B3</span>
+              <span style={{ fontSize: 13, fontWeight: 600 }}>{env.pm25_ugm3} µg/m³</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--border-color)' }}>
               <span style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Thermometer size={14} color="var(--accent-orange)" /> Heat Index
               </span>
-              <span style={{ fontSize: 13, fontWeight: 600 }}>{env.heat_index_f}\u00B0F</span>
+              <span style={{ fontSize: 13, fontWeight: 600 }}>{env.heat_index_f}°F</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--border-color)' }}>
               <span style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Activity size={14} color="var(--accent-green)" /> Pollen Level
               </span>
               <span className={`badge ${env.pollen_level === 'high' || env.pollen_level === 'very_high' ? 'badge-high' : 'badge-low'}`}>
-                {env.pollen_level}
+                {env.pollen_level?.replace(/_/g, ' ')}
               </span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0' }}>

@@ -17,7 +17,6 @@
   left: 0;
   height: 100vh;
   z-index: 100;
-  backdrop-filter: blur(20px);
 }
 
 .sidebar-brand {
@@ -31,21 +30,19 @@
 .sidebar-brand .logo {
   width: 40px;
   height: 40px;
-  background: var(--gradient-primary);
-  border-radius: 12px;
+  background: var(--accent);
+  border-radius: var(--radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 20px;
-  box-shadow: 0 0 20px rgba(56, 189, 248, 0.3);
+  color: var(--bg-primary);
 }
 
 .sidebar-brand h1 {
   font-size: 16px;
   font-weight: 700;
-  background: var(--gradient-primary);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--text-primary);
+  letter-spacing: 0.2px;
   line-height: 1.2;
 }
 
@@ -89,9 +86,10 @@
 }
 
 .nav-link.active {
-  background: rgba(56, 189, 248, 0.1);
-  color: var(--accent-blue);
-  border: 1px solid rgba(56, 189, 248, 0.2);
+  background: rgba(79, 163, 160, 0.1);
+  color: var(--accent);
+  border-left: 2px solid var(--accent);
+  border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
 }
 
 .nav-link .icon {
@@ -120,9 +118,8 @@
   font-size: 28px;
   font-weight: 700;
   margin-bottom: 8px;
-  background: linear-gradient(135deg, var(--text-primary), var(--accent-blue));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--text-primary);
+  letter-spacing: 0.2px;
 }
 
 .page-header p {
@@ -136,22 +133,19 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius);
   padding: 24px;
-  backdrop-filter: blur(10px);
   box-shadow: var(--shadow-card);
-  transition: all 0.3s ease;
+  transition: border-color 0.2s ease;
 }
 
 .card:hover {
-  border-color: var(--border-glow);
-  box-shadow: var(--shadow-glow);
+  border-color: var(--border-strong);
 }
 
 .card-glass {
-  background: var(--gradient-card);
+  background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius);
   padding: 24px;
-  backdrop-filter: blur(20px);
 }
 
 .card-header {
@@ -190,7 +184,7 @@
 
 /* Metric cards */
 .metric-card {
-  background: var(--gradient-card);
+  background: var(--bg-card);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-sm);
   padding: 20px;
@@ -203,11 +197,11 @@
   position: absolute;
   top: 0;
   left: 0;
-  right: 0;
-  height: 3px;
-  background: var(--gradient-primary);
+  bottom: 0;
+  width: 3px;
+  background: var(--accent);
   opacity: 0;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.2s ease;
 }
 
 .metric-card:hover::before {
@@ -225,8 +219,10 @@
 
 .metric-value {
   font-size: 28px;
-  font-weight: 700;
+  font-weight: 600;
+  font-family: var(--font-mono);
   color: var(--text-primary);
+  letter-spacing: -0.5px;
 }
 
 .metric-value.critical { color: var(--accent-red); }
@@ -256,14 +252,13 @@
 }
 
 .btn-primary {
-  background: var(--gradient-primary);
-  color: white;
-  box-shadow: 0 4px 12px rgba(56, 189, 248, 0.3);
+  background: var(--accent);
+  color: var(--bg-primary);
+  font-weight: 600;
 }
 
 .btn-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(56, 189, 248, 0.4);
+  background: var(--accent-strong);
 }
 
 .btn-ghost {
@@ -273,9 +268,9 @@
 }
 
 .btn-ghost:hover {
-  background: var(--bg-glass);
+  background: var(--bg-card-hover);
   color: var(--text-primary);
-  border-color: var(--border-glow);
+  border-color: var(--border-strong);
 }
 
 /* Badges */
@@ -283,10 +278,11 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 4px 10px;
-  border-radius: 20px;
+  padding: 3px 8px;
+  border-radius: var(--radius-xs);
   font-size: 11px;
   font-weight: 600;
+  letter-spacing: 0.2px;
 }
 
 .badge-critical {
@@ -331,14 +327,12 @@
 }
 
 .patient-card:hover {
-  border-color: var(--accent-blue);
-  transform: translateY(-2px);
+  border-color: var(--accent);
 }
 
 .patient-card.selected {
-  border-color: var(--accent-blue);
-  background: rgba(56, 189, 248, 0.05);
-  box-shadow: 0 0 20px rgba(56, 189, 248, 0.15);
+  border-color: var(--accent);
+  background: rgba(79, 163, 160, 0.06);
 }
 
 .patient-card .name {
@@ -362,10 +356,10 @@
 .patient-card .condition-tag {
   font-size: 10px;
   padding: 2px 8px;
-  border-radius: 10px;
-  background: rgba(167, 139, 250, 0.1);
-  color: var(--accent-purple);
-  border: 1px solid rgba(167, 139, 250, 0.2);
+  border-radius: var(--radius-xs);
+  background: rgba(79, 163, 160, 0.1);
+  color: var(--accent);
+  border: 1px solid rgba(79, 163, 160, 0.2);
 }
 
 /* Chart containers */
@@ -406,7 +400,7 @@
   flex-shrink: 0;
 }
 
-.alert-dot.critical { background: var(--accent-red); animation: pulse-glow 2s infinite; }
+.alert-dot.critical { background: var(--accent-red); animation: pulse-signal 2s infinite; }
 .alert-dot.high { background: var(--accent-orange); }
 .alert-dot.medium { background: var(--accent-blue); }
 
@@ -436,7 +430,7 @@
   width: 40px;
   height: 40px;
   border: 3px solid var(--border-color);
-  border-top-color: var(--accent-blue);
+  border-top-color: var(--accent);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -496,12 +490,11 @@
   border: 1px solid var(--border-color);
   border-radius: var(--radius);
   padding: 0;
-  backdrop-filter: blur(10px);
   box-shadow: var(--shadow-card);
   margin-bottom: 24px;
   overflow: hidden;
   position: relative;
-  transition: all 0.3s ease;
+  transition: border-color 0.2s ease;
 }
 
 .clinical-reasoning-card::before {
@@ -509,14 +502,13 @@
   position: absolute;
   top: 0;
   left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, var(--accent-purple), var(--accent-cyan), var(--accent-blue));
+  bottom: 0;
+  width: 3px;
+  background: var(--accent);
 }
 
 .clinical-reasoning-card:hover {
-  border-color: rgba(167, 139, 250, 0.3);
-  box-shadow: 0 0 30px rgba(167, 139, 250, 0.1), var(--shadow-card);
+  border-color: var(--border-strong);
 }
 
 .clinical-reasoning-header {
@@ -530,13 +522,12 @@
 .clinical-reasoning-icon {
   width: 38px;
   height: 38px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, rgba(167, 139, 250, 0.2), rgba(56, 189, 248, 0.2));
+  border-radius: var(--radius-sm);
+  background: rgba(79, 163, 160, 0.12);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent-purple);
-  box-shadow: 0 0 16px rgba(167, 139, 250, 0.25);
+  color: var(--accent);
   flex-shrink: 0;
 }
 
@@ -550,7 +541,7 @@
 .clinical-reasoning-subtitle {
   font-size: 11px;
   font-weight: 500;
-  color: var(--accent-purple);
+  color: var(--accent);
   text-transform: uppercase;
   letter-spacing: 1px;
   margin-top: 2px;
@@ -569,7 +560,7 @@
   color: var(--text-primary);
   margin: 20px 0 10px;
   padding-bottom: 6px;
-  border-bottom: 1px solid rgba(167, 139, 250, 0.1);
+  border-bottom: 1px solid var(--border-color);
 }
 
 .clinical-reasoning-body h1 { font-size: 20px; }
@@ -577,11 +568,11 @@
 .clinical-reasoning-body h3 {
   font-size: 15px;
   border-bottom: none;
-  color: var(--accent-cyan);
+  color: var(--accent);
 }
 
 .clinical-reasoning-body strong {
-  color: var(--accent-blue);
+  color: var(--accent-strong);
   font-weight: 600;
 }
 
@@ -597,7 +588,7 @@
 }
 
 .clinical-reasoning-body li::marker {
-  color: var(--accent-purple);
+  color: var(--accent);
 }
 
 .clinical-reasoning-body p {
@@ -611,23 +602,24 @@
 .clinical-reasoning-body hr {
   border: none;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--border-color), transparent);
+  background: var(--border-color);
   margin: 20px 0;
 }
 
 .clinical-reasoning-body code {
-  background: rgba(167, 139, 250, 0.1);
-  color: var(--accent-purple);
+  background: rgba(79, 163, 160, 0.1);
+  color: var(--accent);
   padding: 2px 6px;
   border-radius: 4px;
   font-size: 13px;
+  font-family: var(--font-mono);
 }
 
 .clinical-reasoning-body blockquote {
-  border-left: 3px solid var(--accent-purple);
+  border-left: 3px solid var(--accent);
   padding: 8px 16px;
   margin: 12px 0;
-  background: rgba(167, 139, 250, 0.05);
+  background: rgba(79, 163, 160, 0.05);
   border-radius: 0 var(--radius-xs) var(--radius-xs) 0;
   color: var(--text-secondary);
   font-style: italic;
@@ -681,8 +673,7 @@
 
 .tab.active {
   background: var(--bg-card);
-  color: var(--accent-blue);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  color: var(--accent);
 }
 
 /* Simulation input */
@@ -705,10 +696,188 @@
 }
 
 .sim-input input:focus {
-  border-color: var(--accent-blue);
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.1);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(79, 163, 160, 0.12);
 }
 
 .sim-input input::placeholder {
   color: var(--text-muted);
 }
+
+/* Page header with trailing action */
+.page-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* Intake form */
+.intake-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field.full {
+  grid-column: 1 / -1;
+}
+
+.field label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.field input,
+.field select {
+  padding: 10px 14px;
+  border-radius: var(--radius-xs);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.field input:focus,
+.field select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(79, 163, 160, 0.12);
+}
+
+.field .hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.field .error-text {
+  font-size: 12px;
+  color: var(--accent-red);
+}
+
+/* Compare grid */
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+/* Timeline */
+.timeline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 13px;
+}
+
+.timeline-row .stamp {
+  font-family: var(--font-mono, monospace);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+@media print {
+  .sidebar,
+  .no-print,
+  .patient-selector {
+    display: none !important;
+  }
+
+  .main-content {
+    padding: 0 !important;
+  }
+
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+}
+
+/* Condition mapping */
+.condition-map {
+  display: flex;
+  flex-direction: column;
+}
+
+.condition-map-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.condition-map-row:last-child {
+  border-bottom: none;
+}
+
+.condition-map-input {
+  min-width: 150px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.condition-map-arrow {
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.condition-map-target {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.condition-map-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.condition-map-charlson {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 13px;
+  color: var(--text-muted);
+  min-width: 32px;
+  text-align: right;
+}
+
+.system-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+}
+
+.system-cardiovascular { color: #d0685a; border-color: rgba(208, 104, 90, 0.4); }
+.system-metabolic { color: #cf9a4c; border-color: rgba(207, 154, 76, 0.4); }
+.system-respiratory { color: #5b8fb0; border-color: rgba(91, 143, 176, 0.4); }
+.system-renal { color: #4fa3a0; border-color: rgba(79, 163, 160, 0.4); }
+.system-neurologic { color: #c07d8e; border-color: rgba(192, 125, 142, 0.4); }
+.system-psychiatric { color: #8f7dc0; border-color: rgba(143, 125, 192, 0.4); }
+.system-oncologic { color: #b0655b; border-color: rgba(176, 101, 91, 0.4); }
+.system-immune { color: #5aa17f; border-color: rgba(90, 161, 127, 0.4); }
+.system-hepatic { color: #b08a4c; border-color: rgba(176, 138, 76, 0.4); }
+.system-gastrointestinal { color: #7d9c8f; border-color: rgba(125, 156, 143, 0.4); }
+.system-musculoskeletal { color: #8f96a0; border-color: rgba(143, 150, 160, 0.4); }
+.system-unknown { color: var(--text-muted); border-style: dashed; }
+
+

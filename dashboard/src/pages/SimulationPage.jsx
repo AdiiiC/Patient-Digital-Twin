@@ -15,15 +15,19 @@ export default function SimulationPage() {
   const [scenario, setScenario] = useState('');
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
 
   const handleSimulate = async (s) => {
     const input = s || scenario;
     if (!input.trim()) return;
     setLoading(true);
     setResult(null);
+    setError(null);
     try {
       const { data } = await simulateScenario('PT-001', input);
       setResult(data);
+    } catch {
+      setError('The simulation could not be completed. Confirm the inference service is reachable.');
     } finally {
       setLoading(false);
     }
@@ -70,6 +74,13 @@ export default function SimulationPage() {
       </div>
 
       {/* Result */}
+      {error && (
+        <div className="card" style={{ borderColor: 'var(--accent-red)', marginBottom: 24 }}>
+          <div className="card-title" style={{ color: 'var(--accent-red)', marginBottom: 8 }}>Simulation failed</div>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{error}</div>
+        </div>
+      )}
+
       {result && (
         <div className="grid-2 animate-fade-in">
           <div className="card">

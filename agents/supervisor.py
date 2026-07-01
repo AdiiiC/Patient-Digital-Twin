@@ -10,11 +10,62 @@ from __future__ import annotations
 from typing import Dict, Any
 from agents.state import TwinState, PatientContext
 from databases.knowledge_graph import KnowledgeGraph
+from databases.clinical_reference import summarize_conditions, COMORBIDITY_EDGES
 from ml.models.risk_models import CardiacRiskModel, SepsisWarningModel, ReadmissionPredictor, ComorbidityRiskPropagation
 from ml.models.forecast import VitalsForecast
 from geo.enrichment import GeoContextEnricher
 from streaming.vitals_stream import VitalsSimulator, StreamProcessor
 from federated.aggregator import FederatedAggregator
+
+from config.settings import settings
+
+
+FACTOR_LABELS = {
+    "spo2_low": "SpO\u2082 low",
+    "systolic_bp_low": "Systolic BP low",
+    "heart_rate_elevated": "Heart rate elevated",
+    "heart_rate_high": "Heart rate high",
+    "respiratory_rate_high": "Respiratory rate high",
+    "temperature_high": "Temperature high",
+    "age_over_65": "Age over 65",
+    "diabetes": "Diabetes",
+    "hypertension": "Hypertension",
+}
+
+
+def prettify_factor(factor: str) -> str:
+    """Convert a raw risk-factor key into a readable label."""
+    if not factor:
+        return "N/A"
+    if factor in FACTOR_LABELS:
+        return FACTOR_LABELS[factor]
+    text = factor.replace("_", " ")
+    return text[:1].upper() + text[1:]
+
+
+def _maybe_llm_reasoning(patient: PatientContext, deterministic: str) -> str:
+    """Enhance the assessment with an LLM when configured; otherwise return the
+    deterministic narrative unchanged. Never raises on missing keys or packages."""
+    if not settings.openai_api_key:
+        return deterministic
+    try:
+        from langchain_openai import ChatOpenAI
+        from langchain_core.messages import HumanMessage, SystemMessage
+
+        llm = ChatOpenAI(model=settings.openai_model, api_key=settings.openai_api_key, temperature=0.2)
+        prompt = (
+            "Rewrite the following clinical assessment for a physician audience. "
+            "Keep it factual, concise, and preserve every clinical detail. "
+            "Do not add emojis.\n\n" + deterministic
+        )
+        response = llm.invoke([
+            SystemMessage(content="You are a clinical decision-support assistant."),
+            HumanMessage(content=prompt),
+        ])
+        text = getattr(response, "content", "").strip()
+        return text or deterministic
+    except Exception:
+        return deterministic
 
 
 # Singleton instances
@@ -61,25 +112,32 @@ def risk_prediction_agent(state: TwinState) -> Dict[str, Any]:
     patient = state["patient"]
     latest = state.get("latest_vitals", {})
 
-    # Cardiac risk
+    # Resolve free-text conditions against the clinical registry (Charlson/Deyo grounded).
+    condition_summary = summarize_conditions(patient["conditions"])
+    resolved = condition_summary["resolved"]
+
+    # Cardiac risk (vitals features + registry-driven condition contributions)
     cardiac_features = {
         "age_over_65": 1.0 if patient["age"] > 65 else 0.0,
         "heart_rate_elevated": 1.0 if latest.get("heart_rate", 72) > 90 else 0.0,
         "systolic_bp_low": 1.0 if latest.get("systolic_bp", 120) < 100 else 0.0,
         "spo2_low": 1.0 if latest.get("spo2", 98) < 94 else 0.0,
-        "diabetes": 1.0 if "type_2_diabetes" in [c.lower() for c in patient["conditions"]] else 0.0,
-        "hypertension": 1.0 if "hypertension" in [c.lower() for c in patient["conditions"]] else 0.0,
     }
-    cardiac_risk = _cardiac_model.predict(cardiac_features)
+    cardiac_extra = [
+        {"factor": r["display"], "contribution": r["cardiac"]}
+        for r in resolved if r["cardiac"] > 0
+    ]
+    cardiac_risk = _cardiac_model.predict(cardiac_features, extra_factors=cardiac_extra)
 
-    # Sepsis risk
-    sepsis_risk = _sepsis_model.predict(latest)
+    # Sepsis risk (vitals + comorbid susceptibility baseline)
+    sepsis_risk = _sepsis_model.predict(latest, baseline=min(1.5, condition_summary["sepsis_total"]))
 
-    # Readmission risk
+    # Readmission risk (condition count + Charlson comorbidity burden)
     readmission_risk = _readmission_model.predict({
         "conditions": patient["conditions"],
         "medications": patient["medications"],
         "age": patient["age"],
+        "charlson_score": condition_summary["charlson_total"],
     })
 
     # Drug interactions from knowledge graph
@@ -88,9 +146,8 @@ def risk_prediction_agent(state: TwinState) -> Dict[str, Any]:
     # Pharmacogenomic alerts
     pgx_alerts = _kg.get_pharmacogenomic_alerts(patient["genomic_variants"], patient["medications"])
 
-    # Comorbidity risk propagation
-    comorbidity_edges = _kg._graph["comorbidity_edges"]
-    comorbidity_risks = _comorbidity_model.propagate(patient["conditions"], comorbidity_edges)
+    # Comorbidity risk propagation (canonical conditions through the disease graph)
+    comorbidity_risks = _comorbidity_model.propagate(condition_summary["canonical"], COMORBIDITY_EDGES)
 
     # Generate alerts for high risks
     alerts = []
@@ -115,6 +172,18 @@ def risk_prediction_agent(state: TwinState) -> Dict[str, Any]:
         "risk_scores": [cardiac_risk, sepsis_risk, readmission_risk],
         "drug_interactions": interactions + pgx_alerts,
         "comorbidity_risks": comorbidity_risks,
+        "condition_mapping": [
+            {
+                "input": r["input"],
+                "display": r["display"],
+                "system": r["system"],
+                "icd10": r["icd10"],
+                "charlson": r["charlson"],
+                "recognized": r["recognized"],
+                "method": r["method"],
+            }
+            for r in resolved
+        ],
         "alerts": alerts,
         "messages": [f"[RiskPrediction] Cardiac: {cardiac_risk['score']:.2f}, Sepsis: {sepsis_risk['score']:.2f}, Readmission: {readmission_risk['score']:.2f}"],
     }
@@ -197,7 +266,7 @@ def clinical_reasoning_agent(state: TwinState) -> Dict[str, Any]:
         for risk in high_risks:
             reasoning_parts.append(
                 f"- {risk['risk_type'].replace('_', ' ').title()}: {risk['score']:.0%} probability "
-                f"(top factor: {risk['contributing_factors'][0]['factor'] if risk['contributing_factors'] else 'N/A'})"
+                f"(top factor: {prettify_factor(risk['contributing_factors'][0]['factor']) if risk['contributing_factors'] else 'N/A'})"
             )
 
     # Drug safety
@@ -205,9 +274,9 @@ def clinical_reasoning_agent(state: TwinState) -> Dict[str, Any]:
         reasoning_parts.append("\n**Medication Safety Concerns:**")
         for ix in interactions[:3]:
             if "drug_a" in ix:
-                reasoning_parts.append(f"- ⚠️ {ix['drug_a']} + {ix['drug_b']}: {ix['effect']}")
+                reasoning_parts.append(f"- **Interaction** — {ix['drug_a']} + {ix['drug_b']}: {ix['effect']}")
             elif "gene" in ix:
-                reasoning_parts.append(f"- 🧬 {ix['gene']} {ix['variant']}: {ix['effect']}")
+                reasoning_parts.append(f"- **Pharmacogenomic** — {ix['gene']} {ix['variant']}: {ix['effect']}")
 
     # Environmental context
     if geo and geo.get("risk_modifiers"):
@@ -229,7 +298,7 @@ def clinical_reasoning_agent(state: TwinState) -> Dict[str, Any]:
         reasoning_parts.append("3. Consider specialist consultation for elevated risk scores")
     reasoning_parts.append("4. Update care plan based on environmental risk modifiers")
 
-    reasoning = "\n".join(reasoning_parts)
+    reasoning = _maybe_llm_reasoning(patient, "\n".join(reasoning_parts))
 
     evidence = [
         "UpToDate: Sepsis Early Recognition (2024)",
@@ -252,30 +321,43 @@ def report_generation_agent(state: TwinState) -> Dict[str, Any]:
     risks = state.get("risk_scores", [])
     alerts = state.get("alerts", [])
     reasoning = state.get("clinical_reasoning", "")
+    condition_mapping = state.get("condition_mapping", [])
 
     critical_alerts = [a for a in alerts if a.get("severity") == "critical"]
     high_alerts = [a for a in alerts if a.get("severity") == "high"]
 
-    report = f"""# 🏥 Patient Digital Twin Report
+    report = f"""# Patient Digital Twin Report
 ## Patient: {patient['name']} ({patient['patient_id']})
 **Age:** {patient['age']} | **Sex:** {patient['sex']} | **Conditions:** {', '.join(patient['conditions'])}
 
 ---
 
-## ⚡ Alert Summary
-- 🔴 Critical: {len(critical_alerts)}
-- 🟠 High: {len(high_alerts)}
-- 🟡 Medium: {len([a for a in alerts if a.get('severity') == 'medium'])}
+## Alert Summary
+- Critical: {len(critical_alerts)}
+- High: {len(high_alerts)}
+- Medium: {len([a for a in alerts if a.get('severity') == 'medium'])}
 - Total Alerts: {len(alerts)}
 
-## 📊 Risk Dashboard
+## Risk Dashboard
 """
     for risk in risks:
-        emoji = "🔴" if risk.get("score", 0) > 0.7 else "🟠" if risk.get("score", 0) > 0.4 else "🟢"
-        report += f"- {emoji} {risk['risk_type'].replace('_', ' ').title()}: **{risk.get('score', 0):.0%}**\n"
+        level = (
+            "Critical" if risk.get("score", 0) > settings.risk_threshold_critical
+            else "Elevated" if risk.get("score", 0) > settings.risk_threshold_elevated
+            else "Nominal"
+        )
+        report += f"- {risk['risk_type'].replace('_', ' ').title()}: **{risk.get('score', 0):.0%}** ({level})\n"
 
-    report += f"\n## 🧠 Clinical Assessment\n{reasoning}\n"
-    report += f"\n## 📚 Evidence Sources\n"
+    if condition_mapping:
+        charlson_total = sum(c.get("charlson", 0) for c in condition_mapping)
+        report += f"\n## Condition Mapping (Charlson index: {charlson_total})\n"
+        for c in condition_mapping:
+            tag = f"{c['system'].title()} · ICD-10 {c['icd10']}" if c.get("recognized") else "unrecognized term"
+            note = "" if c.get("recognized") else " _(kept, low-weight default)_"
+            report += f"- {c['input']} -> **{c['display']}** ({tag}){note}\n"
+
+    report += f"\n## Clinical Assessment\n{reasoning}\n"
+    report += f"\n## Evidence Sources\n"
     for src in state.get("evidence_sources", []):
         report += f"- {src}\n"
 
@@ -296,6 +378,7 @@ def run_twin_pipeline(patient_data: PatientContext) -> TwinState:
         "risk_scores": [],
         "drug_interactions": [],
         "comorbidity_risks": [],
+        "condition_mapping": [],
         "geo_context": None,
         "vitals_forecast": None,
         "simulation_result": None,

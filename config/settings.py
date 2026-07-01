@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     app_name: str = "Patient Digital Twin"
     debug: bool = True
 
+    # Risk scoring thresholds
+    risk_threshold_critical: float = 0.7
+    risk_threshold_elevated: float = 0.4
+
     class Config:
         env_file = ".env"
 

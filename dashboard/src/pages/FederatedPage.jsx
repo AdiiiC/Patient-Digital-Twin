@@ -7,26 +7,32 @@ export default function FederatedPage() {
   const [status, setStatus] = useState(null);
   const [training, setTraining] = useState(false);
   const [rounds, setRounds] = useState([]);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     loadStatus();
   }, []);
 
   const loadStatus = () => {
-    getFederatedStatus().then(({ data }) => {
-      setStatus(data);
-      if (data.convergence_trend) {
-        setRounds(data.convergence_trend.map((auc, i) => ({ round: i + 1, auc: auc.toFixed(4) })));
-      }
-    });
+    getFederatedStatus()
+      .then(({ data }) => {
+        setStatus(data);
+        if (data.convergence_trend) {
+          setRounds(data.convergence_trend.map((auc, i) => ({ round: i + 1, auc: auc.toFixed(4) })));
+        }
+      })
+      .catch(() => setError('Unable to reach the federated coordinator.'));
   };
 
   const handleTrainRound = async () => {
     setTraining(true);
+    setError(null);
     try {
       const { data } = await triggerFederatedRound();
       setRounds(prev => [...prev, { round: prev.length + 1, auc: data.global_auc.toFixed(4) }]);
       loadStatus();
+    } catch {
+      setError('The training round could not be started. Confirm the coordinator is running.');
     } finally {
       setTraining(false);
     }
@@ -50,11 +56,11 @@ export default function FederatedPage() {
           <div className="metric-value good">{status?.final_global_auc?.toFixed(3) || '—'}</div>
         </div>
         <div className="metric-card">
-          <div className="metric-label">Privacy Budget (\u03B5)</div>
+          <div className="metric-label">Privacy Budget</div>
           <div className={`metric-value ${(status?.privacy_budget_remaining || 10) < 3 ? 'warning' : 'good'}`}>
             {status?.privacy_budget_remaining?.toFixed(1) || '10.0'}
           </div>
-          <div className="metric-change">of 10.0 remaining</div>
+          <div className="metric-change">of 10.0 epsilon remaining</div>
         </div>
         <div className="metric-card">
           <div className="metric-label">Poisoning Events</div>
@@ -73,6 +79,13 @@ export default function FederatedPage() {
         </button>
       </div>
 
+      {error && (
+        <div className="card" style={{ borderColor: 'var(--accent-red)', marginBottom: 24 }}>
+          <div className="card-title" style={{ color: 'var(--accent-red)', marginBottom: 8 }}>Coordinator error</div>
+          <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>{error}</div>
+        </div>
+      )}
+
       <div className="grid-2">
         {/* Convergence Chart */}
         <div className="card">
@@ -83,10 +96,10 @@ export default function FederatedPage() {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={rounds}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
-                <XAxis dataKey="round" tick={{ fontSize: 11, fill: '#64748b' }} />
-                <YAxis domain={[0.5, 1.0]} tick={{ fontSize: 11, fill: '#64748b' }} />
-                <Tooltip contentStyle={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 8, fontSize: 12 }} />
-                <Line type="monotone" dataKey="auc" stroke="#34d399" strokeWidth={2} dot={{ fill: '#34d399', r: 4 }} />
+                <XAxis dataKey="round" tick={{ fontSize: 11, fill: '#6a7075' }} />
+                <YAxis domain={[0.5, 1.0]} tick={{ fontSize: 11, fill: '#6a7075' }} />
+                <Tooltip contentStyle={{ background: '#171a1d', border: '1px solid rgba(255,255,255,0.13)', borderRadius: 8, fontSize: 12 }} />
+                <Line type="monotone" dataKey="auc" stroke="#5aa17f" strokeWidth={2} dot={{ fill: '#5aa17f', r: 4 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -101,7 +114,7 @@ export default function FederatedPage() {
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6, fontSize: 13 }}>
                 <span>Privacy Budget Consumed</span>
-                <span>{status?.privacy_budget_spent?.toFixed(1) || 0} / 10.0 \u03B5</span>
+                <span>{status?.privacy_budget_spent?.toFixed(1) || 0} / 10.0</span>
               </div>
               <div style={{ height: 8, background: 'var(--bg-secondary)', borderRadius: 4, overflow: 'hidden' }}>
                 <div style={{
